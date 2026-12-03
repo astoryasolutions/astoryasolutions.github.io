@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>LRS · SCORM / cmi5 Viewer</title>
+<title>astorya solutions | Lantern</title>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -91,7 +91,7 @@ header{display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--
 <body>
 <div id="app">
   <header>
-    <div class="logo">LRS<span> ·</span> Viewer</div>
+    <div class="logo">Lantern</div>
     <span class="badge bs">SCORM 1.2/2004</span>
     <span class="badge bc">cmi5</span>
     <div class="hdr-r">
@@ -150,6 +150,7 @@ header{display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--
 let xN = 0, jN = 0;
 let FILES = {};        // normPath -> { bytes: Uint8Array, mime: string }
 let CTYPE = null;
+let CMI5_AU = null;
 let SESSION = null;
 const CACHE = 'lrs-course';
 const BASE = new URL('./', location.href);
@@ -313,6 +314,7 @@ function findFile(baseDir, href) {
 
 // ─── DETECT ─────────────────────────────────────────────────────────────────────
 async function detect(zipName) {
+  CMI5_AU = null;
   const keys = Object.keys(FILES);
   const mfKey = keys.find(k => k.endsWith('imsmanifest.xml'));
   const c5Key = keys.find(k => k.endsWith('cmi5.xml'));
@@ -350,12 +352,31 @@ async function detect(zipName) {
 function parseCmi5(xml, xmlKey) {
   const base = dirOf(xmlKey);
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  for (const au of doc.querySelectorAll('au')) {
-    let url = (au.getAttribute('url') || '').trim();
-    if (!url) { const n = au.querySelector('url'); if (n) url = n.textContent.trim(); }
+  const au = doc.querySelector('au');
+  CMI5_AU = au ? {
+    id: (au.getAttribute('id') || '').trim(),
+    masteryScore: au.hasAttribute('masteryScore') ? Number(au.getAttribute('masteryScore')) : null,
+    moveOn: (au.getAttribute('moveOn') || 'NotApplicable').trim(),
+    launchParameters: (au.querySelector('launchParameters')?.textContent || '').trim(),
+    entitlementKey: (au.querySelector('entitlementKey')?.textContent || '').trim()
+  } : null;
+  for (const item of doc.querySelectorAll('au')) {
+    let url = (item.getAttribute('url') || '').trim();
+    if (!url) { const n = item.querySelector('url'); if (n) url = n.textContent.trim(); }
     if (url) {
       const k = findFile(base, url.split('?')[0]);
-      if (k) return k;
+      if (k) {
+        if (item !== au) {
+          CMI5_AU = {
+            id: (item.getAttribute('id') || '').trim(),
+            masteryScore: item.hasAttribute('masteryScore') ? Number(item.getAttribute('masteryScore')) : null,
+            moveOn: (item.getAttribute('moveOn') || 'NotApplicable').trim(),
+            launchParameters: (item.querySelector('launchParameters')?.textContent || '').trim(),
+            entitlementKey: (item.querySelector('entitlementKey')?.textContent || '').trim()
+          };
+        }
+        return k;
+      }
     }
   }
   return null;
@@ -399,13 +420,20 @@ function uuid() {
 async function launch(entryKey, zipName) {
   setLoaderTxt('Launching…');
 
+  const mockBase = new URL('mock-lrs/', BASE);
   SESSION = {
     reg: uuid(), sessionId: uuid(),
-    activityId: 'https://lrs.local/activities/' + encodeURIComponent(zipName),
-    actor: { objectType:'Agent', name:'Learner', account:{ homePage:'https://lrs.local', name:'learner-001' } },
-    fetchUrl: 'https://lrs.local/token/' + uuid(),
-    endpoint: 'https://lrs.local/xapi/',
-    courseType: CTYPE
+    activityId: new URL('activities/' + uuid(), mockBase).href,
+    publisherActivityId: CMI5_AU?.id || new URL('course-activities/' + encodeURIComponent(zipName), BASE).href,
+    actor: { objectType:'Agent', name:'Learner', account:{ homePage:location.origin, name:'learner-001' } },
+    fetchUrl: new URL('token/' + uuid(), mockBase).href,
+    endpoint: new URL('xapi/', mockBase).href,
+    courseType: CTYPE,
+    launchMode: 'Normal',
+    masteryScore: CMI5_AU?.masteryScore ?? null,
+    moveOn: CMI5_AU?.moveOn || 'NotApplicable',
+    launchParameters: CMI5_AU?.launchParameters || '',
+    entitlementKey: CMI5_AU?.entitlementKey || ''
   };
 
   // Patch the entry HTML: read it from FILES, inject shim, push back to SW
@@ -463,33 +491,109 @@ function makeShim(s) {
 var S=${SJ};
 function post(d){try{window.parent.postMessage(d,'*');}catch(e){}}
 function uid(){return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&0x3|0x8)).toString(16);});}
+/* cmi5 launch data and learner preferences */
+var SESSION_EXT='https://w3id.org/xapi/cmi5/context/extensions/sessionid';
+var launchData={
+  launchMode:S.launchMode||'Normal',
+  moveOn:S.moveOn||'NotApplicable',
+  contextTemplate:{
+    contextActivities:{grouping:[{id:S.publisherActivityId}]},
+    extensions:{}
+  },
+  entitlementKey:{},
+  
+};
+launchData.contextTemplate.extensions[SESSION_EXT]=S.sessionId;
+if(S.masteryScore!==null&&S.masteryScore!==undefined&&!Number.isNaN(S.masteryScore))launchData.masteryScore=S.masteryScore;
+if(S.launchParameters)launchData.launchParameters=S.launchParameters;
+if(S.entitlementKey)launchData.entitlementKey={courseStructure:S.entitlementKey};
+var learnerPreferences={languagePreference:'en-US',audioPreference:'on'};
+function parseUrl(value){try{return new URL(value,window.location.href);}catch(e){return null;}}
+function isStateRequest(u){return /\/activities\/state(?:\?|$)/i.test(u);}
+function isProfileRequest(u){return /\/agents\/profile(?:\?|$)/i.test(u);}
+function stateResponse(u){
+  var q=parseUrl(u);
+  if(!q)return {status:400,body:{error:'Invalid state request URL'}};
+  var stateId=q.searchParams.get('stateId');
+  if(stateId==='LMS.LaunchData')return {status:200,body:launchData};
+  return {status:404,body:{error:'State document not found',stateId:stateId}};
+}
+function profileResponse(u){
+  var q=parseUrl(u);
+  if(!q)return {status:400,body:{error:'Invalid agent profile request URL'}};
+  var profileId=q.searchParams.get('profileId');
+  if(profileId==='cmi5LearnerPreferences')return {status:200,body:learnerPreferences};
+  return {status:404,body:{error:'Agent profile document not found',profileId:profileId}};
+}
+function jsonResponse(body,status){return new Response(JSON.stringify(body),{status:status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}});}
 /* fetch intercept */
 var _f=window.fetch;
-window.fetch=function(url,opts){
-  var u=String(url||''),m=((opts&&opts.method)||'GET').toUpperCase();
+window.fetch=function(input,opts){
+  var u=String(input&&input.url?input.url:input||''),m=((opts&&opts.method)||(input&&input.method)||'GET').toUpperCase();
   if(m==='OPTIONS')return Promise.resolve(new Response('',{status:200,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Experience-API-Version'}}));
-  if(u===S.fetchUrl||u.indexOf(S.sessionId)!==-1){post({type:'scorm',call:'cmi5 token',args:[u]});return Promise.resolve(new Response(JSON.stringify({'auth-token':'Bearer mock-'+S.sessionId}),{status:200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'}}));}
-  if(/\/(statements|activities\/state|agents\/profile|activities\/profile)/i.test(u)){
-    if(m==='POST'||m==='PUT'){try{var b=opts&&opts.body;if(typeof b==='string'){var p=JSON.parse(b);(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}}catch(e){}}
-    return Promise.resolve(new Response(m==='GET'?'':JSON.stringify([uid()]),{status:m==='GET'?404:200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}}));
+  if(u===S.fetchUrl||u.indexOf(S.fetchUrl)===0){
+    post({type:'scorm',call:'cmi5 token',args:[u]});
+    return Promise.resolve(jsonResponse({'auth-token':'Bearer mock-'+S.sessionId},200));
+  }
+  if(isStateRequest(u)){
+    var state=stateResponse(u);
+    if(m==='PUT'||m==='POST'){
+      try{var stateBody=opts&&opts.body;if(typeof stateBody==='string')launchData=JSON.parse(stateBody);}catch(e){}
+      return Promise.resolve(new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}}));
+    }
+    return Promise.resolve(jsonResponse(state.body,state.status));
+  }
+  if(isProfileRequest(u)){
+    var profile=profileResponse(u);
+    if(m==='PUT'||m==='POST'){
+      try{var profileBody=opts&&opts.body;if(typeof profileBody==='string')learnerPreferences=JSON.parse(profileBody);}catch(e){}
+      return Promise.resolve(new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}}));
+    }
+    return Promise.resolve(jsonResponse(profile.body,profile.status));
+  }
+  if(/\/activities\/profile(?:\?|$)/i.test(u))return Promise.resolve(jsonResponse({},404));
+  if(/\/statements(?:\?|$)/i.test(u)){
+    if(m==='POST'||m==='PUT'){
+      try{var b=opts&&opts.body;if(typeof b==='string'){var p=JSON.parse(b);(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}}catch(e){}
+    }
+    return Promise.resolve(jsonResponse(m==='GET'?[]:[uid()],200));
   }
   return _f?_f.apply(this,arguments):Promise.reject(new Error('fetch N/A'));
 };
 /* XHR intercept */
 var _X=window.XMLHttpRequest;
 window.XMLHttpRequest=function(){
-  var xhr=new _X(),_m='GET',_u='',_mock=false;
+  var xhr=new _X(),_m='GET',_u='',_mock=false,_headers={};
   var oo=xhr.open.bind(xhr),os=xhr.send.bind(xhr);
-  xhr.open=function(method,url){_m=(method||'GET').toUpperCase();_u=String(url||'');_mock=(_u===S.fetchUrl||_u.indexOf(S.sessionId)!==-1||/\/(statements|activities\/state|agents\/profile|activities\/profile)/i.test(_u));if(!_mock)return oo.apply(xhr,arguments);if(_mock){xhr.setRequestHeader=function(){};xhr.getResponseHeader=function(){return null;};xhr.getAllResponseHeaders=function(){return'';};}};
+  xhr.open=function(method,url){
+    _m=(method||'GET').toUpperCase();_u=String(url||'');
+    _mock=(_u===S.fetchUrl||_u.indexOf(S.fetchUrl)===0||isStateRequest(_u)||isProfileRequest(_u)||/\/statements(?:\?|$)/i.test(_u)||/\/activities\/profile(?:\?|$)/i.test(_u));
+    if(!_mock)return oo.apply(xhr,arguments);
+    xhr.setRequestHeader=function(name,value){_headers[name]=value;};
+    xhr.getResponseHeader=function(name){return name.toLowerCase()==='content-type'?'application/json':(name.toLowerCase()==='x-experience-api-version'?'1.0.3':null);};
+    xhr.getAllResponseHeaders=function(){return 'content-type: application/json\r\nx-experience-api-version: 1.0.3\r\n';};
+  };
   xhr.send=function(body){
     if(!_mock)return os.apply(xhr,arguments);
     var resp='',st=200;
-    if(_u===S.fetchUrl||_u.indexOf(S.sessionId)!==-1){resp=JSON.stringify({'auth-token':'Bearer mock-'+S.sessionId});post({type:'scorm',call:'cmi5 XHR token',args:[_u]});}
-    else if(/\/statements/i.test(_u)&&(_m==='POST'||_m==='PUT')){try{var p=typeof body==='string'?JSON.parse(body):body;if(p)(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}catch(e){}resp=JSON.stringify([uid()]);}
-    else if(/\/(state|profile)/i.test(_u)&&_m==='GET'){st=404;}
-    Object.defineProperties(xhr,{readyState:{get:function(){return 4;},configurable:true},status:{get:function(){return st;},configurable:true},statusText:{get:function(){return st===200?'OK':'Not Found';},configurable:true},responseText:{get:function(){return resp;},configurable:true},response:{get:function(){return resp;},configurable:true}});
+    if(_u===S.fetchUrl||_u.indexOf(S.fetchUrl)===0){
+      resp=JSON.stringify({'auth-token':'Bearer mock-'+S.sessionId});
+      post({type:'scorm',call:'cmi5 XHR token',args:[_u]});
+    } else if(isStateRequest(_u)){
+      if(_m==='PUT'||_m==='POST'){try{if(typeof body==='string')launchData=JSON.parse(body);}catch(e){}st=204;}
+      else {var sr=stateResponse(_u);st=sr.status;resp=JSON.stringify(sr.body);}
+    } else if(isProfileRequest(_u)){
+      if(_m==='PUT'||_m==='POST'){try{if(typeof body==='string')learnerPreferences=JSON.parse(body);}catch(e){}st=204;}
+      else {var pr=profileResponse(_u);st=pr.status;resp=JSON.stringify(pr.body);}
+    } else if(/\/statements(?:\?|$)/i.test(_u)&&(_m==='POST'||_m==='PUT')){
+      try{var p=typeof body==='string'?JSON.parse(body):body;if(p)(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}catch(e){}
+      resp=JSON.stringify([uid()]);
+    } else if(/\/statements(?:\?|$)/i.test(_u)){resp='[]';}
+    else if(/\/activities\/profile(?:\?|$)/i.test(_u)){st=404;resp='{}';}
+    Object.defineProperties(xhr,{readyState:{get:function(){return 4;},configurable:true},status:{get:function(){return st;},configurable:true},statusText:{get:function(){return st===200||st===204?'OK':'Not Found';},configurable:true},responseText:{get:function(){return resp;},configurable:true},response:{get:function(){return resp;},configurable:true}});
     setTimeout(function(){try{xhr.dispatchEvent(new Event('readystatechange'));}catch(e){}try{xhr.dispatchEvent(new Event('load'));}catch(e){}try{xhr.dispatchEvent(new Event('loadend'));}catch(e){}},0);
-  };return xhr;
+  };
+  return xhr;
 };
 /* SCORM 1.2 */
 var _sd={};
@@ -551,7 +655,7 @@ document.getElementById('unloadbtn').addEventListener('click', () => {
   elCW.classList.remove('on'); elDrop.classList.remove('gone');
   elDot.classList.remove('on'); elSta.textContent='No course loaded';
   caches.delete(CACHE);
-  FILES={}; SESSION=null;
+  FILES={}; SESSION=null; CMI5_AU=null;
   logJS('info','Unloaded','Course unloaded.');
 });
 
