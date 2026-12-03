@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>astorya solutions | Course Viewer</title>
+<title>astorya solutions | Lantern</title>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -91,6 +91,9 @@ header{display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--
 <body>
 <div id="app">
   <header>
+    <div class="logo">Lantern</div>
+    <span class="badge bs">SCORM 1.2/2004</span>
+    <span class="badge bc">cmi5</span>
     <div class="hdr-r">
       <div id="dot"></div>
       <span id="sta">No course loaded</span>
@@ -145,7 +148,6 @@ header{display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--
 
 // ─── GLOBALS ──────────────────────────────────────────────────────────────────
 let xN = 0, jN = 0;
-let loadGeneration = 0;
 let FILES = {};        // normPath -> { bytes: Uint8Array, mime: string }
 let CTYPE = null;
 let CMI5_AU = null;
@@ -223,7 +225,7 @@ document.getElementById('clearbtn').addEventListener('click', () => {
 ['dragleave','drop'].forEach(ev => elDrop.addEventListener(ev, e => { e.preventDefault(); elDrop.classList.remove('ov'); }));
 elDrop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadZip(f); });
 document.getElementById('browsebtn').addEventListener('click', () => document.getElementById('fileinput').click());
-document.getElementById('fileinput').addEventListener('change', function() { if (this.files[0]) loadZip(this.files[0]); this.value = ''; });
+document.getElementById('fileinput').addEventListener('change', function() { if (this.files[0]) loadZip(this.files[0]); });
 
 // ─── MIME ───────────────────────────────────────────────────────────────────────
 function getMime(path) {
@@ -247,38 +249,31 @@ async function loadZip(file) {
     elWarn.style.display = 'block';
     return;
   }
-  if (!file) return;
-  const generation = ++loadGeneration;
   showLoader('Extracting ZIP…');
-  elCW.classList.remove('on');
-  elDrop.classList.add('gone');
   logJS('info', 'ZIP', 'Loading: ' + file.name + ' (' + Math.round(file.size/1024) + ' KB)');
   try {
     const zip = await JSZip.loadAsync(file);
-    const extracted = {};
+    FILES = {};
     const jobs = [];
     zip.forEach((path, entry) => {
       if (!entry.dir) {
         jobs.push(entry.async('uint8array').then(bytes => {
           const key = path.toLowerCase().replace(/\\/g, '/');
-          extracted[key] = { bytes, mime: getMime(path) };
+          FILES[key] = { bytes, mime: getMime(path) };
         }));
       }
     });
     await Promise.all(jobs);
-    if (generation !== loadGeneration) return;
-    FILES = extracted;
     const keys = Object.keys(FILES);
     logJS('info', 'ZIP', 'Extracted ' + keys.length + ' files');
     console.log('[LRS] Files:', keys);
+
     if (!(await swPromise)) throw new Error('Service worker not active. Reload the page and try again.');
-    if (generation !== loadGeneration) return;
+
     setLoaderTxt('Detecting course…');
-    await detect(file.name, generation);
+    await detect(file.name);
   } catch (err) {
-    if (generation !== loadGeneration) return;
     hideLoader();
-    elDrop.classList.remove('gone');
     logJS('error', 'ZIP', err.message);
     console.error('[LRS] ZIP error:', err);
     alert('Failed to open ZIP:\n' + err.message);
@@ -318,7 +313,7 @@ function findFile(baseDir, href) {
 }
 
 // ─── DETECT ─────────────────────────────────────────────────────────────────────
-async function detect(zipName, generation = loadGeneration) {
+async function detect(zipName) {
   CMI5_AU = null;
   const keys = Object.keys(FILES);
   const mfKey = keys.find(k => k.endsWith('imsmanifest.xml'));
@@ -350,9 +345,8 @@ async function detect(zipName, generation = loadGeneration) {
     return;
   }
 
-  if (generation !== loadGeneration) return;
   logJS('info', 'Detected', 'type=' + CTYPE + '  entry=' + entryKey);
-  await launch(entryKey, zipName, generation);
+  await launch(entryKey, zipName);
 }
 
 function parseCmi5(xml, xmlKey) {
@@ -423,7 +417,7 @@ function uuid() {
 
 // ─── LAUNCH ──────────────────────────────────────────────────────────────────────
 // The iframe loads lrs-course/<entryKey>, which sw.js serves from the cache.
-async function launch(entryKey, zipName, generation = loadGeneration) {
+async function launch(entryKey, zipName) {
   setLoaderTxt('Launching…');
 
   const mockBase = new URL('mock-lrs/', BASE);
@@ -459,7 +453,6 @@ async function launch(entryKey, zipName, generation = loadGeneration) {
     mime: 'text/html'
   };
   await storeFiles(FILES);
-  if (generation !== loadGeneration) return;
 
   const params = new URLSearchParams({
     endpoint: SESSION.endpoint, fetch: SESSION.fetchUrl, registration: SESSION.reg,
@@ -504,7 +497,7 @@ var launchData={
   launchMode:S.launchMode||'Normal',
   moveOn:S.moveOn||'NotApplicable',
   contextTemplate:{
-    contextActivities:{grouping:[{id:S.publisherActivityId}],category:[{id:'https://w3id.org/xapi/cmi5/context/categories/cmi5'}]},
+    contextActivities:{grouping:[{id:S.publisherActivityId}]},
     extensions:{}
   },
   entitlementKey:{},
@@ -533,122 +526,72 @@ function profileResponse(u){
   return {status:404,body:{error:'Agent profile document not found',profileId:profileId}};
 }
 function jsonResponse(body,status){return new Response(JSON.stringify(body),{status:status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}});}
-/* cmi5 fetch-token exchange and mock LRS authentication */
+/* fetch intercept */
 var _f=window.fetch;
-var fetchUsed=false;
-var authToken='Bearer mock-'+S.sessionId;
-function headerValue(headers,name){
-  if(!headers)return '';
-  if(typeof headers.get==='function')return String(headers.get(name)||'').trim();
-  var keys=Object.keys(headers);
-  for(var i=0;i<keys.length;i++)if(keys[i].toLowerCase()===name.toLowerCase())return String(headers[keys[i]]||'').trim();
-  return '';
-}
-function hasAuth(headers){return headerValue(headers,'Authorization')===authToken;}
-function isLrsUrl(u){return String(u).indexOf(S.endpoint)===0;}
-function mockJson(body,status){
-  return new Response(body===null?null:JSON.stringify(body),{status:status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Experience-API-Version','X-Experience-API-Version':'1.0.3'}});
-}
-function tokenExchange(u,m){
-  if(u!==S.fetchUrl&&u.indexOf(S.fetchUrl+'?')!==0)return null;
-  post({type:'scorm',call:'cmi5 token exchange',args:[u]});
-  if(m!=='POST'||fetchUsed)return mockJson({error:'Invalid or already-used cmi5 fetch URL'},403);
-  fetchUsed=true;
-  return mockJson({'auth-token':authToken},200);
-}
-function handleMockRequest(u,m,body,headers){
-  var token=tokenExchange(u,m);
-  if(token)return token;
-  if(!isLrsUrl(u))return null;
-  if(!hasAuth(headers)){
-    post({type:'js',level:'warn',msg:'Mock LRS rejected request: missing or invalid Authorization header.'});
-    return mockJson({error:'Unauthorized'},401);
+window.fetch=function(input,opts){
+  var u=String(input&&input.url?input.url:input||''),m=((opts&&opts.method)||(input&&input.method)||'GET').toUpperCase();
+  if(m==='OPTIONS')return Promise.resolve(new Response('',{status:200,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Experience-API-Version'}}));
+  if(u===S.fetchUrl||u.indexOf(S.fetchUrl)===0){
+    post({type:'scorm',call:'cmi5 token',args:[u]});
+    return Promise.resolve(jsonResponse({'auth-token':'Bearer mock-'+S.sessionId},200));
   }
   if(isStateRequest(u)){
     var state=stateResponse(u);
     if(m==='PUT'||m==='POST'){
-      try{if(typeof body==='string')launchData=JSON.parse(body);}catch(e){return mockJson({error:'Invalid state JSON'},400);}
-      return mockJson(null,204);
+      try{var stateBody=opts&&opts.body;if(typeof stateBody==='string')launchData=JSON.parse(stateBody);}catch(e){}
+      return Promise.resolve(new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}}));
     }
-    return mockJson(state.body,state.status);
+    return Promise.resolve(jsonResponse(state.body,state.status));
   }
   if(isProfileRequest(u)){
     var profile=profileResponse(u);
     if(m==='PUT'||m==='POST'){
-      try{if(typeof body==='string')learnerPreferences=JSON.parse(body);}catch(e){return mockJson({error:'Invalid profile JSON'},400);}
-      return mockJson(null,204);
+      try{var profileBody=opts&&opts.body;if(typeof profileBody==='string')learnerPreferences=JSON.parse(profileBody);}catch(e){}
+      return Promise.resolve(new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':'*','X-Experience-API-Version':'1.0.3'}}));
     }
-    return mockJson(profile.body,profile.status);
+    return Promise.resolve(jsonResponse(profile.body,profile.status));
   }
-  if(/\/activities\/profile(?:\?|$)/i.test(u))return mockJson({},404);
+  if(/\/activities\/profile(?:\?|$)/i.test(u))return Promise.resolve(jsonResponse({},404));
   if(/\/statements(?:\?|$)/i.test(u)){
     if(m==='POST'||m==='PUT'){
-      try{
-        var parsed=typeof body==='string'?JSON.parse(body):body;
-        if(parsed)(Array.isArray(parsed)?parsed:[parsed]).forEach(function(stmt){post({type:'xapi',statement:stmt});});
-      }catch(e){return mockJson({error:'Invalid statement JSON'},400);}
-      return mockJson([uid()],200);
+      try{var b=opts&&opts.body;if(typeof b==='string'){var p=JSON.parse(b);(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}}catch(e){}
     }
-    return mockJson([],200);
+    return Promise.resolve(jsonResponse(m==='GET'?[]:[uid()],200));
   }
-  return null;
-}
-window.fetch=function(input,opts){
-  opts=opts||{};
-  var u=String(input&&input.url?input.url:input||'');
-  var m=String(opts.method||(input&&input.method)||'GET').toUpperCase();
-  if(m==='OPTIONS')return Promise.resolve(mockJson(null,204));
-
-  /* Merge Request headers with init.headers; init headers override Request headers. */
-  var headers;
-  try{
-    headers=new Headers(input&&input.headers?input.headers:undefined);
-    if(opts.headers){
-      var extra=new Headers(opts.headers);
-      extra.forEach(function(value,name){headers.set(name,value);});
-    }
-  }catch(e){headers=opts.headers||(input&&input.headers)||null;}
-
-  /* Request bodies are not exposed on the Request object; clone before reading. */
-  var body=opts.body;
-  var bodyPromise=Promise.resolve(body);
-  if(body===undefined&&input&&typeof input.clone==='function'&&m!=='GET'&&m!=='HEAD'){
-    try{bodyPromise=input.clone().text();}catch(e){}
-  }
-  return bodyPromise.then(function(resolvedBody){
-    var response=handleMockRequest(u,m,resolvedBody,headers);
-    if(response)return response;
-    return _f?_f.call(window,input,opts):Promise.reject(new Error('fetch unavailable'));
-  });
+  return _f?_f.apply(this,arguments):Promise.reject(new Error('fetch N/A'));
 };
-/* XMLHttpRequest intercept: same token and authorization rules as fetch */
+/* XHR intercept */
 var _X=window.XMLHttpRequest;
 window.XMLHttpRequest=function(){
   var xhr=new _X(),_m='GET',_u='',_mock=false,_headers={};
   var oo=xhr.open.bind(xhr),os=xhr.send.bind(xhr);
   xhr.open=function(method,url){
     _m=(method||'GET').toUpperCase();_u=String(url||'');
-    _mock=(_u===S.fetchUrl||_u.indexOf(S.fetchUrl+'?')===0||isLrsUrl(_u));
+    _mock=(_u===S.fetchUrl||_u.indexOf(S.fetchUrl)===0||isStateRequest(_u)||isProfileRequest(_u)||/\/statements(?:\?|$)/i.test(_u)||/\/activities\/profile(?:\?|$)/i.test(_u));
     if(!_mock)return oo.apply(xhr,arguments);
     xhr.setRequestHeader=function(name,value){_headers[name]=value;};
-    xhr.getResponseHeader=function(name){
-      var n=name.toLowerCase();
-      return n==='content-type'?'application/json':(n==='x-experience-api-version'?'1.0.3':null);
-    };
+    xhr.getResponseHeader=function(name){return name.toLowerCase()==='content-type'?'application/json':(name.toLowerCase()==='x-experience-api-version'?'1.0.3':null);};
     xhr.getAllResponseHeaders=function(){return 'content-type: application/json\r\nx-experience-api-version: 1.0.3\r\n';};
   };
   xhr.send=function(body){
     if(!_mock)return os.apply(xhr,arguments);
-    var response=handleMockRequest(_u,_m,body,_headers);
-    var st=response?response.status:404;
-    var resp='';
-    if(response){
-      response.text().then(function(txt){resp=txt;finish();});
-    }else{resp=JSON.stringify({error:'Not found'});finish();}
-    function finish(){
-      Object.defineProperties(xhr,{readyState:{get:function(){return 4;},configurable:true},status:{get:function(){return st;},configurable:true},statusText:{get:function(){return st===200||st===204?'OK':(st===401?'Unauthorized':'Error');},configurable:true},responseText:{get:function(){return resp;},configurable:true},response:{get:function(){return resp;},configurable:true}});
-      setTimeout(function(){try{xhr.dispatchEvent(new Event('readystatechange'));}catch(e){}try{xhr.dispatchEvent(new Event('load'));}catch(e){}try{xhr.dispatchEvent(new Event('loadend'));}catch(e){}},0);
-    }
+    var resp='',st=200;
+    if(_u===S.fetchUrl||_u.indexOf(S.fetchUrl)===0){
+      resp=JSON.stringify({'auth-token':'Bearer mock-'+S.sessionId});
+      post({type:'scorm',call:'cmi5 XHR token',args:[_u]});
+    } else if(isStateRequest(_u)){
+      if(_m==='PUT'||_m==='POST'){try{if(typeof body==='string')launchData=JSON.parse(body);}catch(e){}st=204;}
+      else {var sr=stateResponse(_u);st=sr.status;resp=JSON.stringify(sr.body);}
+    } else if(isProfileRequest(_u)){
+      if(_m==='PUT'||_m==='POST'){try{if(typeof body==='string')learnerPreferences=JSON.parse(body);}catch(e){}st=204;}
+      else {var pr=profileResponse(_u);st=pr.status;resp=JSON.stringify(pr.body);}
+    } else if(/\/statements(?:\?|$)/i.test(_u)&&(_m==='POST'||_m==='PUT')){
+      try{var p=typeof body==='string'?JSON.parse(body):body;if(p)(Array.isArray(p)?p:[p]).forEach(function(x){post({type:'xapi',statement:x});});}catch(e){}
+      resp=JSON.stringify([uid()]);
+    } else if(/\/statements(?:\?|$)/i.test(_u)){resp='[]';}
+    else if(/\/activities\/profile(?:\?|$)/i.test(_u)){st=404;resp='{}';}
+    Object.defineProperties(xhr,{readyState:{get:function(){return 4;},configurable:true},status:{get:function(){return st;},configurable:true},statusText:{get:function(){return st===200||st===204?'OK':'Not Found';},configurable:true},responseText:{get:function(){return resp;},configurable:true},response:{get:function(){return resp;},configurable:true}});
+    setTimeout(function(){try{xhr.dispatchEvent(new Event('readystatechange'));}catch(e){}try{xhr.dispatchEvent(new Event('load'));}catch(e){}try{xhr.dispatchEvent(new Event('loadend'));}catch(e){}},0);
   };
   return xhr;
 };
@@ -707,28 +650,14 @@ function setLoaderTxt(m) { elLdrTxt.textContent=m; }
 function hideLoader() { elLoader.classList.remove('on'); }
 
 // ─── UNLOAD ───────────────────────────────────────────────────────────────────────
-async function unloadCourse(clearFiles = true) {
-  loadGeneration++;
-  window.removeEventListener('message', onMessage);
-  elFrame.onload = null;
-  elFrame.src = 'about:blank';
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  elFrame.removeAttribute('src');
-  elFrame.srcdoc = '';
-  elCW.classList.remove('on');
-  elDrop.classList.remove('gone');
-  elDot.classList.remove('on');
-  elSta.textContent = 'No course loaded';
-  elTitle.textContent = '—';
-  hideLoader();
-  SESSION = null;
-  CMI5_AU = null;
-  CTYPE = null;
-  if (clearFiles) FILES = {};
-  // Do not delete the cache here. storeFiles() replaces it atomically for the next launch.
-  logJS('info','Unload','Course unloaded. Ready for another package.');
-}
-document.getElementById('unloadbtn').addEventListener('click', () => unloadCourse(true));
+document.getElementById('unloadbtn').addEventListener('click', () => {
+  elFrame.removeAttribute('src'); elFrame.srcdoc='';
+  elCW.classList.remove('on'); elDrop.classList.remove('gone');
+  elDot.classList.remove('on'); elSta.textContent='No course loaded';
+  caches.delete(CACHE);
+  FILES={}; SESSION=null; CMI5_AU=null;
+  logJS('info','Unloaded','Course unloaded.');
+});
 
 // ─── RESIZE ───────────────────────────────────────────────────────────────────────
 (function(){
