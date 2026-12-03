@@ -539,9 +539,9 @@ var fetchUsed=false;
 var authToken='Bearer mock-'+S.sessionId;
 function headerValue(headers,name){
   if(!headers)return '';
-  if(typeof headers.get==='function')return headers.get(name)||'';
+  if(typeof headers.get==='function')return String(headers.get(name)||'').trim();
   var keys=Object.keys(headers);
-  for(var i=0;i<keys.length;i++)if(keys[i].toLowerCase()===name.toLowerCase())return headers[keys[i]];
+  for(var i=0;i<keys.length;i++)if(keys[i].toLowerCase()===name.toLowerCase())return String(headers[keys[i]]||'').trim();
   return '';
 }
 function hasAuth(headers){return headerValue(headers,'Authorization')===authToken;}
@@ -596,12 +596,30 @@ function handleMockRequest(u,m,body,headers){
 window.fetch=function(input,opts){
   opts=opts||{};
   var u=String(input&&input.url?input.url:input||'');
-  var m=((opts.method)||(input&&input.method)||'GET').toUpperCase();
+  var m=String(opts.method||(input&&input.method)||'GET').toUpperCase();
   if(m==='OPTIONS')return Promise.resolve(mockJson(null,204));
-  var headers=opts.headers||(input&&input.headers)||null;
-  var response=handleMockRequest(u,m,opts.body,headers);
-  if(response)return Promise.resolve(response);
-  return _f?_f.apply(this,arguments):Promise.reject(new Error('fetch unavailable'));
+
+  /* Merge Request headers with init.headers; init headers override Request headers. */
+  var headers;
+  try{
+    headers=new Headers(input&&input.headers?input.headers:undefined);
+    if(opts.headers){
+      var extra=new Headers(opts.headers);
+      extra.forEach(function(value,name){headers.set(name,value);});
+    }
+  }catch(e){headers=opts.headers||(input&&input.headers)||null;}
+
+  /* Request bodies are not exposed on the Request object; clone before reading. */
+  var body=opts.body;
+  var bodyPromise=Promise.resolve(body);
+  if(body===undefined&&input&&typeof input.clone==='function'&&m!=='GET'&&m!=='HEAD'){
+    try{bodyPromise=input.clone().text();}catch(e){}
+  }
+  return bodyPromise.then(function(resolvedBody){
+    var response=handleMockRequest(u,m,resolvedBody,headers);
+    if(response)return response;
+    return _f?_f.call(window,input,opts):Promise.reject(new Error('fetch unavailable'));
+  });
 };
 /* XMLHttpRequest intercept: same token and authorization rules as fetch */
 var _X=window.XMLHttpRequest;
