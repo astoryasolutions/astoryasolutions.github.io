@@ -1,470 +1,528 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="astorya solutions: eLearning development and gamedev by Luke Moring.">
-  <title>astorya solutions</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="astorya solutions: eLearning development and gamedev by Luke Moring." />
+    <title>astorya solutions</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
 
-  <style>
-    :root {
-      --background: #f7f8fa;
-      --surface: #ffffff;
-      --text: #202127;
-      --muted: #626875;
-      --accent: #55b8f2;
-      --accent-dark: #168bd0;
-      --border: #202127;
-      --content-width: 1120px;
-      --line: 2px;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      background: var(--background);
-      color: var(--text);
-      font-family: "Space Grotesk", sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .frame {
-      width: min(var(--content-width), 100%);
-      min-height: 100vh;
-      margin: 0 auto 40px;
-      background: var(--surface);
-      border-left: var(--line) solid var(--border);
-      border-right: var(--line) solid var(--border);
-      border-bottom: var(--line) solid var(--border);
-    }
-
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      width: 100%;
-      min-height: 64px;
-      padding: 0 48px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 28px;
-      background: var(--surface);
-      border-bottom: var(--line) solid var(--border);
-    }
-
-    .nav {
-      display: flex;
-      align-items: center;
-      gap: clamp(20px, 4vw, 32px);
-    }
-
-    .nav a {
-      font-size: 20px;
-      font-weight: 500;
-      transition: color 160ms ease;
-    }
-
-    @media (hover: hover) {
-      .nav a:hover {
-        color: var(--accent-dark);
-      }
-    }
-
-    main {
-      width: 100%;
-    }
-
-    .hero {
-      min-height: min(720px, calc(100vh - 82px));
-      display: flex;
-      align-items: center;
-      padding: 90px 48px 110px;
-    }
-
-    .hero-content {
-      width: min(760px, 100%);
-    }
-
-    h1 {
-      margin: 0 0 26px;
-      font-size: clamp(3.2rem, 8vw, 6rem);
-      line-height: 0.98;
-      letter-spacing: -0.075em;
-      font-weight: 700;
-    }
-
-    .intro {
-      max-width: 720px;
-      margin: 0;
-      color: var(--muted);
-      font-size: clamp(1.05rem, 2vw, 1.35rem);
-      line-height: 1.75;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-      margin-top: 38px;
-    }
-
-    .button {
-      min-width: 180px;
-      min-height: 56px;
-      padding: 16px 24px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: var(--line) solid var(--border);
-      box-shadow: 0 0 0 var(--border);
-      font: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
-    }
-
-    @media (hover: hover) {
-      .button:hover {
-        transform: translate(-6px, -6px);
-        box-shadow: 6px 6px 0 var(--border);
-      }
-    }
-
-    .button:active {
-      transform: translate(0, 0);
-      box-shadow: 0 0 0 var(--border);
-      transition-duration: 60ms;
-    }
-
-    .button.button-small {
-      min-width: 0;
-      min-height: 44px;
-      padding: 10px 20px;
-      font-size: 13px;
-    }
-
-    .button-primary {
-      background: var(--accent);
-      color: #102331;
-    }
-
-    @media (hover: hover) {
-      .button-primary:hover {
-        background: #78c9f8;
-      }
-    }
-
-    .button-light {
-      background: var(--surface);
-    }
-
-    @media (hover: hover) {
-      .button-light:hover {
-        background: #e9f5fc;
-      }
-    }
-
-    .section {
-      padding: 48px 48px;
-      border-top: var(--line) solid var(--border);
-    }
-
-    .section-heading {
-      margin: 0 0 18px;
-      font-size: clamp(2rem, 5vw, 3.2rem);
-      letter-spacing: -0.06em;
-    }
-
-    .section-copy {
-      max-width: 700px;
-      margin: 0;
-      color: var(--muted);
-      font-size: 1.08rem;
-      line-height: 1.8;
-    }
-
-    .project-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
-      margin-top: 34px;
-    }
-
-    .project-card {
-      display: flex;
-      flex-direction: column;
-      background: var(--surface);
-      border: var(--line) solid var(--border);
-    }
-
-    .project-thumb {
-      aspect-ratio: 16 / 10;
-      overflow: hidden;
-      background: #e9f5fc;
-      border-bottom: var(--line) solid var(--border);
-    }
-
-    .project-thumb img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .project-body {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 22px 24px 24px;
-    }
-
-    .project-body .button {
-      align-self: center;
-      margin-top: auto;
-    }
-
-    .project-desc {
-      margin: 0 0 36px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.7;
-    }
-
-    .project-card h3 {
-      margin: 0 0 8px;
-      font-size: 1.35rem;
-      letter-spacing: -0.04em;
-    }
-
-    .contact-panel {
-      margin-top: 28px;
-    }
-
-    .contact-panel p {
-      margin: 0 0 22px;
-      color: var(--muted);
-      line-height: 1.7;
-    }
-
-    .contact-email {
-      color: var(--accent-dark);
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-
-    @media (max-width: 700px) {
-      .site-header {
-        padding: 0 18px;
-        min-height: 74px;
+    <style>
+      :root {
+        --background: #f7f8fa;
+        --surface: #ffffff;
+        --text: #202127;
+        --muted: #626875;
+        --accent: #55b8f2;
+        --accent-dark: #168bd0;
+        --border: #202127;
+        --content-width: 1120px;
+        --line: 2px;
       }
 
-      .nav {
-        gap: 16px;
+      * {
+        box-sizing: border-box;
       }
 
-      .nav a {
-        font-size: 16px;
+      html {
+        scroll-behavior: smooth;
       }
 
-      .hero {
-        min-height: auto;
-        padding: 105px 18px 100px;
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--text);
+        font-family: "Space Grotesk", sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
 
-      .project-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .section {
-        padding: 68px 18px;
+      a {
+        color: inherit;
+        text-decoration: none;
       }
 
       .frame {
-        margin-bottom: 72px;
+        width: min(var(--content-width), 100%);
+        min-height: 100vh;
+        margin: 0 auto 40px;
+        background: var(--surface);
+        border-left: var(--line) solid var(--border);
+        border-right: var(--line) solid var(--border);
+        border-bottom: var(--line) solid var(--border);
       }
 
-      .button {
-        min-width: 155px;
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        width: 100%;
+        min-height: 64px;
+        padding: 0 48px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 28px;
+        background: var(--surface);
+        border-bottom: var(--line) solid var(--border);
       }
-    }
 
-    @media (max-width: 420px) {
       .nav {
-        gap: 12px;
+        display: flex;
+        align-items: center;
+        gap: clamp(20px, 4vw, 32px);
       }
 
-      .nav a {
-        font-size: 14px;
+      .nav button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font-family: inherit;
+        cursor: pointer;
+        font-size: 20px;
+        font-weight: 500;
+        transition: color 160ms ease;
+      }
+
+      @media (hover: hover) {
+        .nav button:hover {
+          color: var(--accent-dark);
+        }
+      }
+
+      main {
+        width: 100%;
+      }
+
+      .hero {
+        min-height: min(720px, calc(100vh - 82px));
+        display: flex;
+        align-items: center;
+        padding: 90px 48px 110px;
+      }
+
+      .hero-content {
+        width: min(760px, 100%);
+      }
+
+      h1 {
+        margin: 0 0 26px;
+        font-size: clamp(3.2rem, 8vw, 6rem);
+        line-height: 0.98;
+        letter-spacing: -0.075em;
+        font-weight: 700;
+      }
+
+      .intro {
+        max-width: 720px;
+        margin: 0;
+        color: var(--muted);
+        font-size: clamp(1.05rem, 2vw, 1.35rem);
+        line-height: 1.75;
       }
 
       .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        margin-top: 38px;
+      }
+
+      .button {
+        min-width: 180px;
+        min-height: 56px;
+        padding: 16px 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: var(--line) solid var(--border);
+        box-shadow: 0 0 0 var(--border);
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease,
+          background 160ms ease;
+        cursor: pointer;
+      }
+
+      @media (hover: hover) {
+        .button:hover {
+          transform: translate(-6px, -6px);
+          box-shadow: 6px 6px 0 var(--border);
+        }
+      }
+
+      .button:active {
+        transform: translate(0, 0);
+        box-shadow: 0 0 0 var(--border);
+        transition-duration: 60ms;
+      }
+
+      .button.button-small {
+        min-width: 0;
+        min-height: 44px;
+        padding: 10px 20px;
+        font-size: 13px;
+      }
+
+      .button-primary {
+        background: var(--accent);
+        color: #102331;
+      }
+
+      @media (hover: hover) {
+        .button-primary:hover {
+          background: #78c9f8;
+        }
+      }
+
+      .button-light {
+        background: var(--surface);
+      }
+
+      @media (hover: hover) {
+        .button-light:hover {
+          background: #e9f5fc;
+        }
+      }
+
+      .section {
+        padding: 48px 48px;
+        border-top: var(--line) solid var(--border);
+      }
+
+      .section-heading {
+        margin: 0 0 18px;
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        letter-spacing: -0.06em;
+      }
+
+      .section-copy {
+        max-width: 700px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.08rem;
+        line-height: 1.8;
+      }
+
+      .project-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        margin-top: 34px;
+      }
+
+      .project-card {
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+        border: var(--line) solid var(--border);
+      }
+
+      .project-thumb {
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+        background: #e9f5fc;
+        border-bottom: var(--line) solid var(--border);
+      }
+
+      .project-thumb img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .project-body {
+        flex: 1;
+        display: flex;
         flex-direction: column;
         align-items: flex-start;
+        padding: 22px 24px 24px;
       }
-    }
-  </style>
-</head>
 
-<body>
-  <div class="frame">
-  <header class="site-header">
-    <nav class="nav" aria-label="Main navigation">
-      <a href="#home">Home</a>
-      <a href="#projects">Projects</a>
-      <a href="#contact">Contact</a>
-    </nav>
-  </header>
+      .project-body .button {
+        align-self: center;
+        margin-top: auto;
+      }
 
-  <main>
-    <section class="hero" id="home">
-      <div class="hero-content">
-        <h1>astorya solutions</h1>
-        <p class="intro">
-          Hi! My name is Luke Moring. I am a passionate eLearning developer and hobbyist gamedev.
-          If you have a project in mind and wish to collaborate, please reach out! Thank you for visiting my site!
-        </p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#contact">Contact</a>
-        </div>
-      </div>
-    </section>
+      .project-desc {
+        margin: 0 0 36px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
 
-    <section class="section" id="projects">
-      <h2 class="section-heading">Projects</h2>
-      <p class="section-copy">
-        Please view some of my works showcased here highlighting my proficiency in authoring eLearnings, along
-        with some of my hobby projects.
-      </p>
+      .project-card h3 {
+        margin: 0 0 8px;
+        font-size: 1.35rem;
+        letter-spacing: -0.04em;
+      }
 
-      <div class="project-grid">
-        <article class="project-card">
-	<div class="project-thumb">
-	  <img src="assets/godot-storyline.png" alt="Godot to Storyline" oncontextmenu="return false;" ondragstart="return false;">
-	</div>
-          <div class="project-body">
-            <h3>Godot to Storyline</h3>
-            <p class="project-desc">A game developed in the Godot engine integrated into an Articulate Storyline course.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
+      .contact-panel {
+        margin-top: 28px;
+      }
+
+      .contact-panel p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .contact-email {
+        color: var(--accent-dark);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      @media (max-width: 700px) {
+        .site-header {
+          padding: 0 18px;
+          min-height: 74px;
+        }
+
+        .nav {
+          gap: 16px;
+        }
+
+        .nav button {
+          font-size: 16px;
+        }
+
+        .hero {
+          min-height: auto;
+          padding: 105px 18px 100px;
+        }
+
+        .project-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .section {
+          padding: 68px 18px;
+        }
+
+        .frame {
+          margin-bottom: 72px;
+        }
+
+        .button {
+          min-width: 155px;
+        }
+      }
+
+      @media (max-width: 420px) {
+        .nav {
+          gap: 12px;
+        }
+
+        .nav button {
+          font-size: 14px;
+        }
+
+        .hero-actions {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="frame">
+      <header class="site-header">
+        <nav class="nav" aria-label="Main navigation">
+          <button type="button" data-target="home">Home</button>
+          <button type="button" data-target="projects">Projects</button>
+          <button type="button" data-target="contact">Contact</button>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero" id="home">
+          <div class="hero-content">
+            <h1>astorya solutions</h1>
+            <p class="intro">
+              Hi! My name is Luke Moring. I am a passionate eLearning developer and hobbyist gamedev. If you have a
+              project in mind and wish to collaborate, please reach out! Thank you for visiting my site!
+            </p>
+            <div class="hero-actions">
+              <button type="button" class="button button-primary" data-target="contact">Contact</button>
+            </div>
           </div>
-        </article>
+        </section>
 
-        <article class="project-card">
-	<div class="project-thumb">
-	  <img src="assets/escapethemeeting.png" alt="Escape the meeting" oncontextmenu="return false;" ondragstart="return false;">
-	</div>
-          <div class="project-body">
-            <h3>Escape the meeting</h3>
-            <p class="project-desc">An escape room style eLearning built with Articulate Storyline.</p>
-	    <a class="button button-light button-small" href="https://360.articulate.com/review/content/1eeaba52-cf10-45ef-8332-eb6412e36c1e/review" target="_blank" rel="noopener noreferrer">Preview</a>
+        <section class="section" id="projects">
+          <h2 class="section-heading">Projects</h2>
+          <p class="section-copy">
+            Please view some of my works showcased here highlighting my proficiency in authoring eLearnings, along with
+            some of my hobby projects.
+          </p>
+
+          <div class="project-grid">
+            <article class="project-card">
+              <div class="project-thumb">
+                <img
+                  src="assets/godot-storyline.png"
+                  alt="Godot to Storyline"
+                  oncontextmenu="return false;"
+                  ondragstart="return false;"
+                />
+              </div>
+              <div class="project-body">
+                <h3>Godot to Storyline</h3>
+                <p class="project-desc">
+                  A game developed in the Godot engine integrated into an Articulate Storyline course.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <div class="project-thumb">
+                <img
+                  src="assets/escapethemeeting.png"
+                  alt="Escape the meeting"
+                  oncontextmenu="return false;"
+                  ondragstart="return false;"
+                />
+              </div>
+              <div class="project-body">
+                <h3>Escape the meeting</h3>
+                <p class="project-desc">An escape room style eLearning built with Articulate Storyline.</p>
+                <a
+                  class="button button-light button-small"
+                  href="https://360.articulate.com/review/content/1eeaba52-cf10-45ef-8332-eb6412e36c1e/review"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Preview</a
+                >
+              </div>
+            </article>
+
+            <article class="project-card">
+              <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Whodunit?"> -->
+              <div class="project-thumb"></div>
+              <div class="project-body">
+                <h3>Whodunit?</h3>
+                <p class="project-desc">
+                  Solve the mystery with a branching interactive video eLearning built with Articulate Storyline.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Standard template"> -->
+              <div class="project-thumb"></div>
+              <div class="project-body">
+                <h3>Standard template</h3>
+                <p class="project-desc">
+                  A standard eLearning showcasing a template designed with Articulate Storyline.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <div class="project-thumb">
+                <img
+                  src="assets/simulation.png"
+                  alt="Simulation"
+                  oncontextmenu="return false;"
+                  ondragstart="return false;"
+                />
+              </div>
+              <div class="project-body">
+                <h3>Simulation</h3>
+                <p class="project-desc">
+                  A simulation training on Articulate Storyline built with Articulate Storyline.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Storyline widgets"> -->
+              <div class="project-thumb"></div>
+              <div class="project-body">
+                <h3>Storyline widgets</h3>
+                <p class="project-desc">A collection of various Articulate Storyline widget examples.</p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Aquarium walkthrough"> -->
+              <div class="project-thumb"></div>
+              <div class="project-body">
+                <h3>Aquarium walkthrough</h3>
+                <p class="project-desc">
+                  A simulated aquarium walkthrough utilizing branching scenes built with Articulate Storyline.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Cat Clicker"> -->
+              <div class="project-thumb"></div>
+              <div class="project-body">
+                <h3>Cat Clicker</h3>
+                <p class="project-desc">
+                  An idle clicker game to collect cats, built with the Godot engine and published to Steam.
+                </p>
+                <button type="button" class="button button-light button-small">Preview</button>
+              </div>
+            </article>
+
+            <article class="project-card">
+              <div class="project-thumb">
+                <img src="assets/lantern.png" alt="Lantern" oncontextmenu="return false;" ondragstart="return false;" />
+              </div>
+              <div class="project-body">
+                <h3>Lantern</h3>
+                <p class="project-desc">An eLearning package debugger tool.</p>
+                <a class="button button-light button-small" href="/lantern/" target="_blank" rel="noopener noreferrer"
+                  >Preview</a
+                >
+              </div>
+            </article>
           </div>
-        </article>
+        </section>
 
-        <article class="project-card">
-          <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Whodunit?"> -->
-          <div class="project-thumb"></div>
-          <div class="project-body">
-            <h3>Whodunit?</h3>
-            <p class="project-desc">Solve the mystery with a branching interactive video eLearning built with Articulate Storyline.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
+        <section class="section" id="contact">
+          <h2 class="section-heading">Contact</h2>
+          <div class="contact-panel">
+            <p>Have a question or want to work together?</p>
+            <a class="contact-email" href="mailto:astoryasolutions@gmail.com"> astoryasolutions@gmail.com </a>
           </div>
-        </article>
+        </section>
+      </main>
+    </div>
 
-        <article class="project-card">
-          <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Standard template"> -->
-          <div class="project-thumb"></div>
-          <div class="project-body">
-            <h3>Standard template</h3>
-            <p class="project-desc">A standard eLearning showcasing a template designed with Articulate Storyline.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
-          </div>
-        </article>
+    <script>
+      document.querySelectorAll("[data-target]").forEach((trigger) => {
+        trigger.addEventListener("click", () => {
+          const targetId = trigger.getAttribute("data-target");
+          const targetElement = document.getElementById(targetId);
 
-        <article class="project-card">
-	<div class="project-thumb">
-	  <img src="assets/simulation.png" alt="Simulation" oncontextmenu="return false;" ondragstart="return false;">
-	</div>
-          <div class="project-body">
-            <h3>Simulation</h3>
-            <p class="project-desc">A simulation training on Articulate Storyline built with Articulate Storyline.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
-          </div>
-        </article>
-
-        <article class="project-card">
-          <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Storyline widgets"> -->
-          <div class="project-thumb"></div>
-          <div class="project-body">
-            <h3>Storyline widgets</h3>
-            <p class="project-desc">A collection of various Articulate Storyline widget examples.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
-          </div>
-        </article>
-
-        <article class="project-card">
-          <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Aquarium walkthrough"> -->
-          <div class="project-thumb"></div>
-          <div class="project-body">
-            <h3>Aquarium walkthrough</h3>
-            <p class="project-desc">A simulated aquarium walkthrough utilizing branching scenes built with Articulate Storyline.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
-          </div>
-        </article>
-
-        <article class="project-card">
-          <!-- Replace this empty thumbnail with: <img src="your-image.jpg" alt="Cat Clicker"> -->
-          <div class="project-thumb"></div>
-          <div class="project-body">
-            <h3>Cat Clicker</h3>
-            <p class="project-desc">An idle clicker game to collect cats, built with the Godot engine and published to Steam.</p>
-            <a class="button button-light button-small" href="#">Preview</a>
-          </div>
-        </article>
-
-<article class="project-card">
-  <div class="project-thumb">
-    <img src="assets/lantern.png" alt="Lantern" oncontextmenu="return false;" ondragstart="return false;">
-  </div>
-  <div class="project-body">
-    <h3>Lantern</h3>
-    <p class="project-desc">An eLearning package debugger tool.</p>
-    <a class="button button-light button-small" href="/lantern/" target="_blank" rel="noopener noreferrer">Preview</a>
-  </div>
-</article>
-      </div>
-    </section>
-
-    <section class="section" id="contact">
-      <h2 class="section-heading">Contact</h2>
-      <div class="contact-panel">
-        <p>
-          Have a question or want to work together?
-        </p>
-        <a class="contact-email" href="mailto:astoryasolutions@gmail.com">
-          astoryasolutions@gmail.com
-        </a>
-      </div>
-    </section>
-  </main>
-  </div>
-</body>
+          if (targetElement) {
+            targetElement.scrollIntoView({ behavior: "smooth" });
+          }
+        });
+      });
+    </script>
+  </body>
 </html>
