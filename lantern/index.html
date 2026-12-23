@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10141d">
-<title>Lantern Studio v0.8.0 | Astorya Solutions</title>
+<title>astorya solutions | Lantern</title>
 <style>
 :root{--bg:#10141d;--panel:#171e2a;--panel2:#202a39;--line:#2d394b;--text:#edf3fb;--muted:#91a0b5;--blue:#69aefc;--blue2:#2e78d0;--green:#54c99a;--danger:#ef7777}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,Segoe UI,Arial,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:7px;padding:8px 11px}button:hover{border-color:var(--blue)}button.primary{background:var(--blue2);border-color:var(--blue2);color:white}button.danger{color:#ffaaaa}button:disabled{opacity:.4;cursor:not-allowed}
@@ -131,6 +131,9 @@ li::marker{color:var(--marker,currentColor)}.element{paint-order:stroke fill}
 .cpick .sv{height:110px;position:relative;cursor:crosshair;border-radius:5px;touch-action:none}.cpick .sv i{position:absolute;width:8px;height:8px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 2px #000;pointer-events:none}
 .cpick input[type=range]{width:100%;margin:6px 0 0}.cpick .three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.cpick input:not([type=range]){width:100%;box-sizing:border-box;background:#101722;border:1px solid #43536a;color:#eef4fc;border-radius:5px;padding:4px}
 .ribbon-tool:disabled,.ribbon-tool:disabled:hover{background:transparent;border-color:transparent;cursor:default;filter:grayscale(1)}
+#deleteSlide.add-slide{color:#ffaaaa}
+.ribbon-panel[data-panel=home].active{padding-top:2px;padding-bottom:2px;row-gap:0;align-content:center}
+@media(min-width:1150px){.ribbon-panel[data-panel=home].active{overflow:visible}}
 </style></head>
 <body>
 <header class="studio-header">
@@ -160,8 +163,8 @@ li::marker{color:var(--marker,currentColor)}.element{paint-order:stroke fill}
 <div class="ribbon-panel" data-panel="format"><div id="properties"></div></div>
 </header>
 <div class="layout">
-<aside><div class="section-label">COURSE</div><input id="courseTitle" class="course-title" value="Untitled course" aria-label="Course title"><div class="section-label">SLIDES</div><div class="slide-list" id="slideList"></div><div class="add-row"><button class="add-slide" id="addSlide">＋ Add slide</button><button class="add-slide" id="addSection">＋ Add section</button></div></aside>
-<main><div class="workspace-head"><div><h2 id="slideHeading">Welcome</h2></div><div class="actions"><button id="duplicateSlide">Duplicate</button><button id="deleteSlide" class="danger">Delete slide</button></div></div>
+<aside><div class="section-label">COURSE</div><input id="courseTitle" class="course-title" value="Untitled course" aria-label="Course title"><div class="section-label">SLIDES</div><div class="slide-list" id="slideList"></div><div class="add-row"><button class="add-slide" id="addSlide">＋ Add slide</button><button class="add-slide" id="addSection">＋ Add section</button></div><div class="add-row"><button class="add-slide" id="duplicateSlide">⧉ Duplicate</button><button class="add-slide danger" id="deleteSlide">× Delete slide</button></div></aside>
+<main><div class="workspace-head"><div><h2 id="slideHeading">Welcome</h2></div></div>
 
 <div class="canvas-wrap" id="canvas-wrap"><div class="canvas" id="canvas"></div><div class="guide-layer" id="guideLayer"></div></div><section class="timeline"><div class="timeline-head"><span>TIMELINE</span><span id="timelineCount">0 objects</span><label class="timeline-length">Length <input id="timelineLength" type="number" min="5" max="600" step="5" value="30"> s</label></div><div class="timeline-controls"><button id="playTimeline">▶ Play</button><button id="stopTimeline">■ Stop</button><span id="timeReadout">0.0s</span><input id="playhead" type="range" min="0" max="30" step="0.1" value="0"></div><div class="timeline-body"><div class="timeline-ruler"><span>OBJECT</span><div class="ruler-scale"><span>0s</span><span>5s</span><span>10s</span><span>15s</span><span>20s</span><span>25s</span><span>30s</span></div></div><div id="timelineBody"></div></div></section></main>
 <aside class="right"><div class="section-label">ACTIONS</div><div id="actions"></div><div class="section-label">LAYERS</div><div id="layersBox"></div></aside>
@@ -742,6 +745,7 @@ $("gridSize").onchange=()=>{viewSettings.grid=Math.max(1,Math.min(128,Number($("
 $("snapToggle").onchange=()=>{viewSettings.snap=$("snapToggle").checked};
 $("guidesToggle").onchange=()=>{viewSettings.guides=$("guidesToggle").checked;clearGuides()};
 $("zoomLevel").oninput=()=>{viewSettings.zoom=Number($("zoomLevel").value);applyViewSettings()};
+$("canvas-wrap").addEventListener("wheel",ev=>{if(!(ev.ctrlKey||ev.metaKey))return;ev.preventDefault();if(!ev.deltaY)return;const z=$("zoomLevel");z.value=Number(z.value)-Math.sign(ev.deltaY)*Number(z.step||5);z.oninput()},{passive:false});
 // Home ribbon formatting: applies to highlighted text if there is any, otherwise to the whole object.
 let textSel=null;
 document.addEventListener("selectionchange",()=>{const sel=window.getSelection();if(!sel.rangeCount)return;const r=sel.getRangeAt(0),n=r.commonAncestorContainer,t=(n.nodeType===1?n:n.parentElement)?.closest("#canvas [data-canvas-text]");if(!t)return;textSel=r.collapsed?null:{id:t.parentElement.dataset.id,node:t,range:r.cloneRange()}});
